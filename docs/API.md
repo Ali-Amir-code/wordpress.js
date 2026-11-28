@@ -2,6 +2,8 @@
 
 The pre-alpha HTTP API is internal and may change. All API routes are under `/api`; responses are JSON unless noted. The admin uses the same API. There are no public API keys, GraphQL API, roles or third-party plugin endpoints yet.
 
+Complete site backup/restoration is an operator CLI, not an HTTP endpoint. See [BACKUPS.md](BACKUPS.md) for its versioned format, validation, dry-run/apply workflow and session invalidation. The CLI never exposes owner hashes or private bundles through the web server.
+
 ## Request rules
 
 Mutations must send `Content-Type: application/json` and the exact configured `ADMIN_ORIGIN` in the `Origin` header. The upload route instead requires `multipart/form-data`. A successful setup/login creates the `wjs_session` HttpOnly cookie. All API routes except health, setup status, setup and login require that cookie. No bearer-token or localStorage authentication is used. Cross-origin CORS access is not enabled.

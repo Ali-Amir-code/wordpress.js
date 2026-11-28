@@ -29,7 +29,7 @@ For a local build preview, omit `ADMIN_ORIGIN` from `.env` or set it to `http://
 
 For a future internet deployment, set `NODE_ENV=production`, `SITE_URL=https://your-domain.example`, and `ADMIN_ORIGIN=https://your-domain.example`. HTTPS origins are required in production. Terminate TLS in a reverse proxy and keep the Node process on the loopback interface unless container networking requires otherwise. Set `HOST` and `PORT` explicitly as needed. The application does not trust forwarded client-IP headers, so rate limiting behind a proxy is conservative and shared by that proxy's IP. Configure/test a known proxy trust policy before widening access; do not trust arbitrary forwarded headers.
 
-**This is not a production-readiness claim.** Security review, account recovery, backup tooling, operational load tests and other beta gates are still outstanding.
+**This is not a production-readiness claim.** Security review, account recovery, deployment-specific backup rehearsals, operational load tests and other beta gates are still outstanding.
 
 ## Configuration
 
@@ -47,7 +47,11 @@ The server loads `.env` using Node's built-in environment-file support. Environm
 
 ## Persistence and backup
 
-Run one server process per SQLite database on persistent local disk. The database uses WAL, so copying only the main `.sqlite` file while the app is running is **not** a safe backup. For the initial manual workflow: stop the process gracefully, copy the entire data directory to a protected location, restart, and verify a restore into a separate test instance. Backups include password hashes and session records; protect them as secrets. Automated online backups and session invalidation on restore are still planned.
+Run one server process per data directory on persistent local disk. The server holds a sibling `.wordpressjs-lock` lease; a second server or backup command is refused while it is held. The database uses WAL, so copying only the main `.sqlite` file while the app is running is **not** a safe backup.
+
+Use `npm run backup -- --help` and the [backup/restore guide](BACKUPS.md). The operator tool exports a stopped site's complete logical state and images, verifies every payload, and restores into a new directory after a dry run and explicit apply. It preserves the owner password but excludes sessions and setup keys; restored users must sign in again. Bundles contain private data and password hashes and must be protected. Online/scheduled backups and a browser restore interface remain future work.
+
+Before upgrading from an older binary, a protected copy of the **entire stopped data directory** is still useful for rolling back that binary. Raw directory copies contain sessions; portable format-1 restores do not. Neither approach should be considered operationally complete without a separate restore rehearsal. Do not remove a stale lease or an incomplete-operation marker to force an installation to start; follow the guide's recovery procedure.
 
 Migrations run at startup using `PRAGMA user_version`. The current schema is version 5. Migration 2 adds media tables; migration 3 adds navigation snapshots and redirect history; migration 4 adds retained content versions and their media references, capturing current drafts and publications as upgrade baselines. Migration 5 marks rich-text support without rewriting any existing rows or snapshots; older binaries reject the newer database. Existing owners, sessions, settings, content and media references are preserved. Navigation starts in automatic mode with the original `home` homepage rule. A database from a newer schema version is rejected. Never delete a user's database to fix migration failures. Back up before upgrades. Rolling back to an older schema's binary requires restoring the complete pre-upgrade backup; do not downgrade `user_version` by hand.
 
@@ -63,7 +67,7 @@ Only images referenced by published content can be fetched anonymously. Images u
 
 ## Current limits
 
-One site, one owner, one server process. No password reset, MFA, user invitations, plugin installer, export/import UI, content deletion or automatic backups. Content history provides bounded saved-version recovery; it does not replace backups or automatically save browser edits. See [version history](REVISIONS.md). Navigation supports flat header/footer menus (20 links each), an explicit homepage choice and automatic slug-change redirects. Automatic mode retains six published pages plus Journal. Blog and sitemap queries are currently unpaginated. External image links load in visitors' browsers; the server does not download or proxy those files. Text sections support bounded structured rich text; other block fields remain plain text. Arbitrary HTML is unsupported. See [text formatting](RICH-TEXT.md).
+One site, one owner, one server process. No password reset, MFA, user invitations, plugin installer, export/import UI, content deletion or automatic backups. Portable backup/restore is an operator CLI with bounded format-1 support; see [backup limits](BACKUPS.md#format-limits-and-compatibility). Content history provides bounded saved-version recovery; it does not replace backups or automatically save browser edits. See [version history](REVISIONS.md). Navigation supports flat header/footer menus (20 links each), an explicit homepage choice and automatic slug-change redirects. Automatic mode retains six published pages plus Journal. Blog and sitemap queries are currently unpaginated. External image links load in visitors' browsers; the server does not download or proxy those files. Text sections support bounded structured rich text; other block fields remain plain text. Arbitrary HTML is unsupported. See [text formatting](RICH-TEXT.md).
 
 ## Troubleshooting
 
@@ -77,3 +81,5 @@ One site, one owner, one server process. No password reset, MFA, user invitation
 - **Formatted text missing from preview:** select Apply text in the text dialog, then Save draft on the page. Publishing is a separate action.
 - **Editor unavailable after build:** run the root `npm run build` and start from this checkout; both `dist/admin` and `dist/site.css` are required.
 - **Playwright browser missing:** run `npx playwright install chromium`; Linux CI may also need `--with-deps`.
+- **Data directory in use/stale lease:** stop the service and supervisor. Follow [crash recovery](BACKUPS.md#interrupted-operations-and-stale-leases) before manually removing a confirmed stale lease.
+- **Incomplete restore refused:** retain the original site and backup, inspect the failed destination, and retry into a fresh directory. Never remove its marker to bypass verification.

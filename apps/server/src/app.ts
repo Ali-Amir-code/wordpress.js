@@ -21,6 +21,7 @@ import { escapeXml, renderBlog, renderDocument, renderNotice, renderSite } from 
 import { LocalMediaStorage, type MediaStorage } from './media-storage';
 import { registerMedia } from './media';
 import { registerRevisions } from './revisions';
+import { acquireDataLease, assertDataReady } from './data-directory';
 
 export interface AppOptions {
   databasePath: string;
@@ -46,7 +47,31 @@ const credentials = z
 const publicApi = new Set(['/api/health', '/api/setup/status', '/api/setup', '/api/auth/login']);
 const sessionLifetime = 7 * 24 * 60 * 60;
 export async function buildApp(options: AppOptions) {
-  const repo = new Repository(options.databasePath, options.siteUrl);
+  const lease =
+    options.databasePath === ':memory:'
+      ? undefined
+      : await acquireDataLease(dirname(options.databasePath), 'server');
+  let repo: Repository | undefined;
+  let closed = false;
+  const close = async () => {
+    if (closed) return;
+    closed = true;
+    try {
+      repo?.close();
+    } finally {
+      await lease?.release();
+    }
+  };
+  try {
+    if (lease) await assertDataReady(lease.directory);
+    repo = new Repository(options.databasePath, options.siteUrl);
+    return await configureApp(options, repo, close);
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
+async function configureApp(options: AppOptions, repo: Repository, close: () => Promise<void>) {
   const app = Fastify({
     logger: options.logger
       ? { redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers.set-cookie'] }
@@ -54,7 +79,7 @@ export async function buildApp(options: AppOptions) {
     bodyLimit: 512 * 1024,
     trustProxy: false,
   });
-  app.addHook('onClose', async () => repo.close());
+  app.addHook('onClose', close);
   const secure = options.siteUrl.startsWith('https:');
   const cookieOptions = {
     path: '/',

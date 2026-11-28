@@ -1,5 +1,15 @@
 # Changelog
 
+## Portable backups and verified restoration — 2026-11-28
+
+- Added operator commands to create, verify and restore complete versioned site bundles with drafts, publications, retained history, navigation, redirects and the entire active image library.
+- Added strict record/relationship checks, byte limits, SHA-256 verification and complete image decoding. Bundles contain logical JSON, never executable SQL or imported database files.
+- Added default restore dry runs, reviewed-fingerprint checks and fresh-directory restoration. Owner credentials are preserved; sessions and installation keys are excluded.
+- Added cooperative server/backup leases, exclusive output creation, durable incomplete markers and refusal to start partial restores. Existing installations are never overwritten.
+- Added the built `dist/backup.mjs` command, backup/recovery guide, ADR and updated contributor handoff. No database migration or HTTP restore endpoint was introduced.
+
+Validation: 11 new integration/CLI tests and a recovery browser journey cover round trips, restored login, publication privacy, history and image retention, corrupted/hostile bundles, limits, symlinks, concurrent processes and interrupted operations. The full suite now contains 66 core/API/CLI tests and six browser journeys. Deployment-specific recovery rehearsals and independent security/accessibility reviews remain release gates.
+
 ## Constrained rich-text editing — 2026-11-27
 
 - Added a focused Text-section editor with headings, bold/italic/underline, validated links, nested lists and local undo/redo.

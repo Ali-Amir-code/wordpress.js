@@ -65,6 +65,12 @@ Development: Vite proxies `/api` to Fastify, and the public website is served by
 
 Media uses an authenticated multipart endpoint and a local storage adapter. Images are decoded into bounded WebP files, with a catalog and draft/published/retained-version references updated inside content transactions. Anonymous media reads require a current published reference; metadata in each block is a snapshot. Pending writes/deletions are recovered on startup. Vite also proxies `/media/`. See [ADR 0002](decisions/0002-media-library.md) and the backup requirements in OPERATIONS.md.
 
+## Portable backup and recovery
+
+The operator CLI (`backup-cli.ts`, also built as `dist/backup.mjs`) creates format-1 bundles with strict logical JSON, a checksum manifest and all active library images. Core `backup.ts`, exposed through `@wordpressjs/core/backup`, validates bounded contracts and cross-record relationships. `backup-repository.ts` reads a consistent SQLite transaction and reconstructs a fresh schema with fixed prepared statements; imported files never supply SQL. `backups.ts` verifies inventory, checksums and complete image decoding before success.
+
+The server and CLI share a cooperative local data-directory lease. The service must be stopped for export, including older binaries/direct database clients. Restore is a dry run unless explicitly applied with a reviewed fingerprint. It exclusively creates a new destination, preserves private/public snapshots, owner credentials and history, rebuilds reference indexes and starts with no sessions. It never changes the running installation's configuration. Durable incomplete markers prevent partial restores from starting; stale leases require operator review. See [ADR 0006](decisions/0006-portable-backups.md) and [BACKUPS.md](BACKUPS.md) for cutover, rollback, limits and trust requirements. No database migration is needed for this module; online/scheduled backups and an admin restore interface remain future work.
+
 ## Extension contracts
 
 To add a built-in block: add its strict schema in core, shared render component and Puck field configuration in blocks, then validation/rendering coverage. Breaking content changes require a schema migration. This is an internal development seam, not a stable third-party plugin SDK. Themes, custom content types, hooks and a permissioned plugin SDK need separate ADRs.

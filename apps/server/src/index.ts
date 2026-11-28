@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildApp } from './app';
 import { newToken } from './auth';
+import { assertDataReady } from './data-directory';
 
 const development = import.meta.url.endsWith('.ts');
 const root = fileURLToPath(new URL(development ? '../../../' : '../', import.meta.url));
@@ -28,6 +29,7 @@ const adminOrigin = origin(
 );
 const dataDir = resolve(root, process.env.DATA_DIR || 'data');
 await mkdir(dataDir, { recursive: true, mode: 0o700 });
+await assertDataReady(dataDir);
 const tokenFile = resolve(dataDir, 'setup-token.txt');
 let setupToken = process.env.SETUP_TOKEN;
 if (!setupToken) {
@@ -50,7 +52,12 @@ const app = await buildApp({
   staticDir: development ? undefined : resolve(root, 'dist/admin'),
 });
 const port = Number(process.env.PORT || 3000);
-await app.listen({ port, host: process.env.HOST || '127.0.0.1' });
+try {
+  await app.listen({ port, host: process.env.HOST || '127.0.0.1' });
+} catch (error) {
+  await app.close();
+  throw error;
+}
 app.log.info(
   `Admin: ${adminOrigin}/admin/ · Installation key: ${process.env.SETUP_TOKEN ? 'provided by SETUP_TOKEN' : tokenFile}`,
 );

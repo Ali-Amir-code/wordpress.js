@@ -31,6 +31,7 @@ export default defineConfig({
       testMatch: 'rich-text.spec.ts',
       use: { baseURL: 'http://127.0.0.1:3104' },
     },
+    { name: 'backups', testMatch: 'backups.spec.ts', use: { baseURL: 'http://127.0.0.1:3105' } },
   ],
   webServer: [3100, 3101, 3102, 3103, 3104].map((port) => ({
     command: `node scripts/e2e-server.mjs ${port}`,

@@ -2,5 +2,8 @@ package-lock.json
 dist
 node_modules
 data
+backups
 test-results
 playwright-report
+*.wjs-backup
+*.wordpressjs-lock
