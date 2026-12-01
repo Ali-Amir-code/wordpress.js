@@ -33,7 +33,7 @@
     "@tiptap/core": "3.35.0",
     "@tiptap/extension-bold": "3.35.0",
     "@tiptap/extension-document": "3.35.0",
-    "@tiptap/extension-hard-break": "3.35.0",
+    "@tiptap/extension-hard-break": "3.35.1",
     "@tiptap/extension-heading": "3.35.0",
     "@tiptap/extension-italic": "3.35.0",
     "@tiptap/extension-link": "3.35.0",
